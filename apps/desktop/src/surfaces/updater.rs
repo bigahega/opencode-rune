@@ -18,7 +18,7 @@ pub fn shared_enabled() -> bool {
 
 #[cfg(not(target_arch = "wasm32"))]
 use opencode_kernel::{Feature, KernelBuilder};
-use rune_luau::{Completer, Data};
+use rune_psychoscript::{Completer, Data};
 
 use crate::App;
 

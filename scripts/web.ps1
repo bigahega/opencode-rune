@@ -11,9 +11,10 @@
   http://127.0.0.1:<any> always is. A page anywhere else needs `opencode serve --cors <origin>`.
 
   Needs: rustup's wasm32-unknown-unknown target, wasm-bindgen-cli at the Cargo.lock version
-  (cargo install wasm-bindgen-cli --version <v> --locked), WASI SDK 33 or newer for Luau's C++
-  (WASI_SDK_PATH, or -WasiSdk), Bun or Node.js 18+ for the build's steps (scripts/web-*.mjs; a CI
-  runner has Node), and Bun for -Check and for the server.
+  (cargo install wasm-bindgen-cli --version <v> --locked), Bun or Node.js 18+ for the build's steps
+  (scripts/web-*.mjs; a CI runner has Node), and Bun for -Check and for the server. Pure-Rust
+  PsychoScript removes the WASI SDK 33+ C++ compiler requirement; -WasiSdk / WASI_SDK_PATH is
+  optional and only wired when explicitly set.
 
 .EXAMPLE
   pwsh scripts/web.ps1                      # release build, serve on 8790
@@ -44,24 +45,26 @@ if (-not $Out) { $Out = Join-Path $root 'target/web' }
 $buildProfile = if ($Dev) { 'debug' } else { 'release' }
 
 if (-not $NoBuild) {
-  if (-not $WasiSdk -or -not (Test-Path (Join-Path $WasiSdk 'bin'))) {
-    throw 'Set WASI_SDK_PATH (or pass -WasiSdk) to an unpacked WASI SDK 33 or newer: Luau builds for the web with its clang.'
+  # Optional C/C++ wasm32 toolchain override: pure-Rust PsychoScript removes the WASI SDK 33+
+  # C++ exception requirement once mlua/rune-luau is removed from the wasm32 dependency graph.
+  if ($WasiSdk) {
+    if (-not (Test-Path (Join-Path $WasiSdk 'bin'))) {
+      throw "WASI_SDK_PATH / -WasiSdk '$WasiSdk' does not contain a bin/ directory."
+    }
+    $exe = if ($IsWindows) { '.exe' } else { '' }
+    $env:CC_wasm32_unknown_unknown = Join-Path $WasiSdk "bin/clang$exe"
+    $env:CXX_wasm32_unknown_unknown = Join-Path $WasiSdk "bin/clang++$exe"
+    $env:AR_wasm32_unknown_unknown = Join-Path $WasiSdk "bin/llvm-ar$exe"
+    $env:CXXSTDLIB_wasm32_unknown_unknown = 'c++'
+    $env:CFLAGS_wasm32_unknown_unknown = '--target=wasm32-wasip1'
+    $env:CXXFLAGS_wasm32_unknown_unknown = '--target=wasm32-wasip1 -fexceptions -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false'
+    $env:WASI_SDK_PATH = $WasiSdk
   }
-  $exe = if ($IsWindows) { '.exe' } else { '' }
-  $env:CC_wasm32_unknown_unknown = Join-Path $WasiSdk "bin/clang$exe"
-  $env:CXX_wasm32_unknown_unknown = Join-Path $WasiSdk "bin/clang++$exe"
-  $env:AR_wasm32_unknown_unknown = Join-Path $WasiSdk "bin/llvm-ar$exe"
-  $env:CXXSTDLIB_wasm32_unknown_unknown = 'c++'
-  $env:CFLAGS_wasm32_unknown_unknown = '--target=wasm32-wasip1'
-  # The wasm target's C++ alone (cc's per-target variable): the app's build script also compiles
-  # Luau for the host, which must not get these. WebAssembly exception handling, as Rune's web build.
-  $env:CXXFLAGS_wasm32_unknown_unknown = '--target=wasm32-wasip1 -fexceptions -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false'
   # 2 MiB linear-memory shadow stack (default 1 MiB traps at 167 nested Markdown bullet levels;
   # 2 MiB fits the 255-level nesting bound with +16 Wasm pages and +0 wire bytes).
   if ("$env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS" -notmatch '-zstack-size=') {
     $env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS = (($env:CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS, '-C link-arg=-zstack-size=2097152') | Where-Object { $_ }) -join ' '
   }
-  $env:WASI_SDK_PATH = $WasiSdk
   # A wrapper script runs through pwsh; anything else is cargo itself.
   $runCargo = if (-not $Cargo) { 'cargo' } elseif ($Cargo -like '*.ps1') { 'pwsh' } else { $Cargo }
   $wrap = if ($Cargo -like '*.ps1') { @('-NoProfile', '-File', $Cargo) } else { @() }

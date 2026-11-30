@@ -12,10 +12,10 @@
 //! - The side panel on the page is the routed session's family's (`App::panel_shows`): a subagent
 //!   draws on its root's strip, so the person acts there on the root's tabs and its subagents'.
 
-use mlua::Lua;
+use opencode_plugin_runtime::js::HostCtx;
 
 use super::super::super::commands::{current_tool_caller, current_tool_scope};
-use super::super::super::vm::Vmx;
+use super::super::vmx_of;
 use crate::App;
 
 #[derive(Clone, Debug)]
@@ -29,13 +29,12 @@ pub(super) struct TabScope {
 }
 
 impl TabScope {
-    pub(super) fn capture(lua: &Lua) -> Self {
-        let (is_builtin_browser, plugin_id) = lua
-            .app_data_ref::<std::rc::Rc<Vmx>>()
+    pub(super) fn capture(ctx: &HostCtx<'_>) -> Self {
+        let (is_builtin_browser, plugin_id) = vmx_of(ctx)
             .map(|vmx| (vmx.half.is_builtin("browser"), vmx.half.id.to_string()))
             .unwrap_or((false, String::new()));
-        let (tool_sid, in_flight) = current_tool_scope(lua);
-        let (tool_caller, in_flight_callers) = current_tool_caller(lua);
+        let (tool_sid, in_flight) = current_tool_scope(ctx);
+        let (tool_caller, in_flight_callers) = current_tool_caller(ctx);
         Self { is_builtin_browser, plugin_id, tool_sid, in_flight, tool_caller, in_flight_callers }
     }
 

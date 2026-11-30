@@ -26,7 +26,7 @@ string_enum! {
         Image = "image",
         /// A native video player bound to a `Video` handle or `src` (HTTP/HTTPS URL, server path, plugin file, or workspace file), with optional playback props, poster image, and native controls.
         Video = "video",
-        /// An interactive GPU framebuffer/media surface rendering an `Images` handle (including live `Images:UpdateRgba` streams) with normalized pointer, scroll, and keyboard input callbacks.
+        /// An interactive GPU framebuffer/media surface rendering an `Images` handle (including live `Images.UpdateRgba` streams) with normalized pointer, scroll, and keyboard input callbacks.
         Surface = "surface",
         /// A number shown as text. Hosts that can animate changed digits do.
         Metric = "metric",
@@ -108,7 +108,7 @@ string_enum! {
         OfficeSheet = "officeSheet",
         /// An interactive UI outline, from a ```` ```ui ```` code block.
         GenUi = "genUi",
-        /// An isolated embedded web surface created by `Embeds:CreateAsync`, usable in panels, dialogs, slots and auxiliary windows.
+        /// An isolated embedded web surface created by `Embeds.CreateAsync`, usable in panels, dialogs, slots and auxiliary windows.
         Embed = "embed",
     }
 }

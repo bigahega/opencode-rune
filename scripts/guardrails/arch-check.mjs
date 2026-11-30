@@ -17,7 +17,7 @@ const root = join(fileURLToPath(new URL("../..", import.meta.url)));
 // Ratchet ceiling for effective fields on `pub struct App` in apps/desktop/src/app.rs,
 // expanding plain field-cluster wrappers in apps/desktop/src/shell/app_state.rs (and any
 // other apps/desktop/src struct whose fields hold `Tracked<...>`).
-// Ceilings only go down; new feature state belongs in opencode_kernel::StateSlots or Luau.
+// Ceilings only go down; new feature state belongs in opencode_kernel::StateSlots or JS plugins.
 const APP_FIELD_CEILING = 94;
 const DESKTOP_ROOT_MAX_FILES = 10;
 const HARD_LINE_CAP = 800;
@@ -427,7 +427,7 @@ let appFieldStats = { direct: 0, wrappers: 0, wrapperSubfields: 0, effective: 0 
         errors.push(
           `${appRs}: struct App has ${effective} effective fields ` +
             `(${directFields.length} direct, ${wrappers} wrapper(s) expanding to ${wrapperSubfields} subfields; ` +
-            `ceiling ${APP_FIELD_CEILING}); store new feature state in opencode_kernel::StateSlots or build a Luau plugin`,
+            `ceiling ${APP_FIELD_CEILING}); store new feature state in opencode_kernel::StateSlots or build a JS plugin`,
         );
       }
     }
@@ -548,20 +548,58 @@ for (const m of allTracked.filter((f) => /^(apps|crates|features)\/[^/]+\/Cargo\
   }
 }
 
-// 11d: Built-in Luau plugins (directories with plugin.toml) use `--!strict`
+// 11d: Built-in Psychoscript JS plugins (directories with plugin.toml) use CommonJS (no ESM import/export)
 {
+  const stripJsCommentsAndStrings = (src) => {
+    let out = "";
+    let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      const next = src[i + 1];
+      if (c === "/" && next === "/") {
+        const end = src.indexOf("\n", i);
+        const stop = end < 0 ? src.length : end;
+        out += " ".repeat(stop - i);
+        i = stop;
+        continue;
+      }
+      if (c === "/" && next === "*") {
+        const end = src.indexOf("*/", i + 2);
+        const stop = end < 0 ? src.length : end + 2;
+        out += src.slice(i, stop).replace(/[^\n]/g, " ");
+        i = stop;
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") {
+        let j = i + 1;
+        while (j < src.length && src[j] !== c) {
+          j += src[j] === "\\" ? 2 : 1;
+        }
+        const stop = j < src.length ? j + 1 : j;
+        out += c + src.slice(i + 1, Math.max(i + 1, stop - 1)).replace(/[^\n]/g, " ") + (j < src.length ? c : "");
+        i = stop;
+        continue;
+      }
+      out += c;
+      i++;
+    }
+    return out;
+  };
   const pluginDirs = new Set(
     allTracked
       .filter((f) => /^plugins\/[^/]+\/plugin\.toml$/.test(f))
       .map((f) => f.split("/")[1]),
   );
-  for (const f of allTracked.filter((p) => /^plugins\/[^/]+\/.*\.luau$/.test(p) && !p.endsWith(".d.luau"))) {
+  const esmStmt = /(?:^|[;\n])[ \t]*(export\s+(?:default\b|const\b|let\b|var\b|function\b|async\b|class\b|\{|\*)|import\s+(?:[A-Za-z_$*{]|["']))/;
+  for (const f of allTracked.filter((p) => /^plugins\/[^/]+\/.*\.js$/.test(p))) {
     const dir = f.split("/")[1];
     if (!pluginDirs.has(dir)) continue;
     const text = readText(f).replace(/^\uFEFF/, "");
-    const firstLine = text.split(/\r?\n/, 1)[0]?.trim() ?? "";
-    if (firstLine !== "--!strict") {
-      errors.push(`${f}: built-in Luau plugin source must start with \`--!strict\``);
+    const code = stripJsCommentsAndStrings(text);
+    const m = esmStmt.exec(code);
+    if (m) {
+      const line = code.slice(0, m.index).split("\n").length;
+      errors.push(`${f}:${line}: Psychoscript JS plugins must use CommonJS (\`require\` / \`module.exports\`), not ESM \`${m[1].trim()}\``);
     }
   }
 }

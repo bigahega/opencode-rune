@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use opencode_plugin_runtime::ui_nodes::{self, dir, named_icon, text_style};
 use opencode_ui::popup::MenuButton as _;
 use rune::{El, TextStyle, Tx, el, row, text};
-use rune_luau::{Data, HostNode, NodeArgs};
+use rune_psychoscript::{Data, HostNode, LogLevel, NodeArgs};
 
 use crate::App;
 use crate::palette::{Pal, kit, pal};
@@ -141,7 +141,7 @@ fn warn_aux_field_once(plugin: &str) {
         if seen.borrow_mut().insert(plugin.to_owned()) {
             crate::plugin_host::console::push(
                 plugin,
-                rune_luau::LogLevel::Warn,
+                LogLevel::Warn,
                 "ui.field is read-only inside auxiliary plugin windows",
             );
         }
@@ -151,9 +151,14 @@ fn warn_aux_field_once(plugin: &str) {
 /// Desktop's `TextInput` over the plugin's editor (`ctx:CreateEditor`). Enter fires the
 /// editor's `Submitted` signal.
 fn field(a: &mut NodeArgs) -> Result<El, String> {
-    let editor = a.data("editor").ok_or("ui.field needs an editor from ctx:CreateEditor")?;
-    let (Some(plugin), Some(index)) = (editor.get("plugin").as_str().map(str::to_owned), editor.get("id").as_i64()) else { return Err("ui.field needs an editor from ctx:CreateEditor".into()) };
-    let index = index as usize;
+    let editor = a.data("editor").ok_or("ui.field needs an editor from ctx.CreateEditor")?;
+    let raw_id = editor
+        .get("id")
+        .as_i64()
+        .or_else(|| editor.get("id").as_f64().filter(|n| n.is_finite() && *n >= 0.0).map(|n| n as i64));
+    let (Some(plugin), Some(index)) = (editor.get("plugin").as_str().map(str::to_owned), raw_id.and_then(|n| usize::try_from(n).ok())) else {
+        return Err("ui.field needs an editor from ctx.CreateEditor".into());
+    };
     let in_aux = crate::plugin_host::aux_windows::aux_render_context().is_some();
     if in_aux {
         warn_aux_field_once(&plugin);

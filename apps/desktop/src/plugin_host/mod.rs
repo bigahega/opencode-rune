@@ -1,8 +1,8 @@
-//! `PluginHost`: plugins as `--!strict` Luau source and a `plugin.toml` against the
-//! engine-agnostic contract (`opencode-plugin-spec`), run on `rune-luau`, one VM per plugin half.
+//! `PluginHost`: plugins as PsychoScript (CommonJS JavaScript) source and a `plugin.toml` against
+//! the engine-agnostic contract (`opencode-plugin-spec`), run on `rune-psychoscript`, one VM per plugin half.
 //!
 //! - **Two hosts.** A window's [`PluginHost`] (`WindowPluginHost`) runs every plugin's window
-//!   half, `init.luau`; the process's `AppPluginHost` ([`app_half`]) runs each `app.luau` once,
+//!   half, `init.js`; the process's `AppPluginHost` ([`app_half`]) runs each `app.js` once,
 //!   polled once per tick whatever the number of windows.
 //! - **Loading** ([`runtime::boot`], [`sources`]): the built-ins are compiled into the binary (a
 //!   debug build runs them from the repository, so saving one reloads it); `--plugin-dir`,
@@ -43,7 +43,7 @@ use std::rc::Rc;
 
 use opencode_plugin_spec::Manifest;
 use rune::Tx;
-use rune_luau::{Data, Script};
+use rune_psychoscript::{Data, Script};
 
 pub use catalogs::Catalogs;
 pub use commands::{commands, key, run_command, run_slash, slash_commands};
@@ -141,7 +141,7 @@ impl Plugin {
     }
 
     /// The window half's script when `half.contribs` belongs to its current VM, preventing
-    /// cross-VM `mlua::Function` calls if a VM swap has not been adopted yet.
+    /// cross-VM `JsFn` calls if a VM swap has not been adopted yet.
     pub fn adopted_script(&self) -> Option<&Script> {
         let script = self.script()?;
         (self.half.adopted_vm.get() == script.vm_id()).then_some(script)
@@ -486,10 +486,8 @@ pub fn field_focused(app: &App) -> bool {
 /// A key a plugin's field hands over (`UiFieldProps.keys`): its editor's `KeyPressed` fires with
 /// the key's name.
 pub fn key_pressed(app: &mut App, plugin: &str, index: usize, key: &str, tx: &mut Tx) {
-    if let Some(p) = app.plugins.list.iter().find(|p| p.manifest.id == plugin) {
-        services::fire(app, p, &format!("editor.{index}.KeyPressed"), |lua| {
-            mlua::IntoLuaMulti::into_lua_multi(key.to_owned(), lua)
-        });
+    if let Some(i) = app.plugins.find(plugin) {
+        fire_named(app, i, &format!("editor.{index}.KeyPressed"), Data::String(key.to_owned()));
     }
     requests::carry_out(app, tx);
 }
@@ -497,10 +495,8 @@ pub fn key_pressed(app: &mut App, plugin: &str, index: usize, key: &str, tx: &mu
 /// Enter in a plugin's field: its editor's `Submitted` fires with the text.
 pub fn submitted(app: &mut App, plugin: &str, index: usize, tx: &mut Tx) {
     let text = editors::text_in(app, plugin, index);
-    if let Some(p) = app.plugins.list.iter().find(|p| p.manifest.id == plugin) {
-        services::fire(app, p, &format!("editor.{index}.Submitted"), |lua| {
-            mlua::IntoLuaMulti::into_lua_multi(text.clone(), lua)
-        });
+    if let Some(i) = app.plugins.find(plugin) {
+        fire_named(app, i, &format!("editor.{index}.Submitted"), Data::String(text));
     }
     requests::carry_out(app, tx);
 }
@@ -510,11 +506,10 @@ pub fn submitted(app: &mut App, plugin: &str, index: usize, tx: &mut Tx) {
 /// then syncs the editor & address-selection watch stamps against the post-handler state.
 pub fn input_changed(app: &mut App, plugin: &str, index: usize, tx: &mut Tx) {
     let text = editors::text_in(app, plugin, index);
-    if let Some(p) = app.plugins.list.iter().find(|p| p.manifest.id == plugin) {
+    if let Some(i) = app.plugins.find(plugin) {
         let name = format!("editor.{index}.Changed");
-        services::fire(app, p, &name, |lua| {
-            mlua::IntoLuaMulti::into_lua_multi(text.clone(), lua)
-        });
+        fire_named(app, i, &name, Data::String(text));
+        let p = &app.plugins.list[i];
         services::sync_editor_watches(app, p, index);
     }
     requests::carry_out(app, tx);

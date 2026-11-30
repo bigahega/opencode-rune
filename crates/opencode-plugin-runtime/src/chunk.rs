@@ -1,36 +1,47 @@
-//! The host's own Luau, compiled once per process. Every plugin VM loads the same short pieces
-//! of host Luau at its start (the `@opencode/plugin` module, `I18n`'s remembered answers, the
-//! wrappers around native calls): about forty a VM, each parsed and compiled again from its text
-//! by `Lua::load`. Several VMs start before a launch's first frame and the rest one per turn
-//! after it, all on the app's thread, where compiling that text was 2.2 ms of the 7.4 ms five
-//! starts took (strobe `rec_0e9acd`, Windows). [`load`] keeps each piece's bytecode after its
-//! first compile, so the next VM loads it as it loads a built-in plugin's own modules.
+//! Evaluation helpers for small static host JS snippets (`@opencode/plugin`, `I18n` cache,
+//! `Askpass` wrapper) inside a live PsychoScript [`HostCtx`].
+
+#![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use mlua::Lua;
-use mlua::chunk::{Chunk, ChunkMode, Compiler};
+use rune_psychoscript::psychoscript::{Compiled, HostCtx, Runtime, Val};
+use rune_psychoscript::{JsError, JsResult};
 
-/// Bytecode by the text's address and length: a `'static` text is the same text for the whole run.
-static COMPILED: Mutex<BTreeMap<(usize, usize), Arc<[u8]>>> = Mutex::new(BTreeMap::new());
+/// Cached compiled PsychoScript programs keyed by static source pointer and length.
+static COMPILED: Mutex<BTreeMap<(usize, usize), Arc<Compiled>>> = Mutex::new(BTreeMap::new());
 
-/// `lua.load(source)` for a piece of host Luau that never changes: compiled the first time it is
-/// asked for, with the settings Rune compiles a script's modules with (`rune_luau`'s `compiler`),
-/// and loaded from that bytecode from then on. Text that doesn't compile loads as text, so its
-/// error reads as it always did.
-pub fn load(lua: &Lua, source: &'static str) -> Chunk<'static> {
+/// Compiles static JS `source` once per process and returns its cached [`Compiled`] artifact.
+pub fn compile(source: &'static str) -> JsResult<Arc<Compiled>> {
     let key = (source.as_ptr() as usize, source.len());
-    let kept = COMPILED.lock().unwrap_or_else(PoisonError::into_inner).get(&key).cloned();
-    let bytes = match kept {
-        Some(bytes) => bytes,
-        None => {
-            let compiler = Compiler::new().set_optimization_level(2).set_type_info_level(1).set_debug_level(1);
-            let Ok(bytes) = compiler.compile(source) else { return lua.load(source) };
-            let bytes: Arc<[u8]> = bytes.into();
-            COMPILED.lock().unwrap_or_else(PoisonError::into_inner).insert(key, bytes.clone());
-            bytes
-        }
-    };
-    lua.load(bytes.to_vec()).set_mode(ChunkMode::Binary)
+    if let Some(hit) = COMPILED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&key)
+        .cloned()
+    {
+        return Ok(hit);
+    }
+    let compiled = Runtime::make()
+        .compile(source)
+        .map(Arc::new)
+        .map_err(JsError::from)?;
+    COMPILED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(key, compiled.clone());
+    Ok(compiled)
+}
+
+/// Evaluates JS module snippet `source` (named `name` in stack traces) inside `ctx`.
+pub fn eval(ctx: &mut HostCtx<'_>, name: &str, source: &str) -> JsResult<Val> {
+    ctx.eval_module(source, name)
+        .map_err(|err| JsError::runtime(ctx.format_val(err)))
+}
+
+/// Evaluates a JS factory snippet `source` (returning a function) and immediately calls it with `args`.
+pub fn eval_call(ctx: &mut HostCtx<'_>, name: &str, source: &str, args: &[Val]) -> JsResult<Val> {
+    let factory = eval(ctx, name, source)?;
+    crate::js::call_fn_val(ctx, factory, Val::UNDEFINED, args)
 }

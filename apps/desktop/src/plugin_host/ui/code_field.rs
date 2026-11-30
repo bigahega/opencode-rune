@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use opencode_plugin_runtime::ui_nodes::dir;
 use rune::{El, ScrollSpec, TextEdit, TextStyle, Tx, col, el, row, text};
-use rune_luau::NodeArgs;
+use rune_psychoscript::NodeArgs;
 
 use crate::App;
 use crate::palette::{kit, pal};

@@ -32,7 +32,7 @@ pub fn report() -> String {
     }
 }
 
-/// What each plugin's Luau VMs hold, as of the last poll, for a measuring build's heap dumps.
+/// What each plugin's JS VMs hold, as of the last poll, for a measuring build's heap dumps.
 #[cfg(feature = "alloc-sites")]
 static VMS: std::sync::Mutex<Vec<(String, usize)>> = std::sync::Mutex::new(Vec::new());
 
@@ -42,7 +42,7 @@ pub fn collect_garbage(app: &crate::App) {
     super::app_half::each(|a| { a.script.collect_garbage(); None::<()> });
 }
 
-/// Notes each running VM's Luau heap (window halves and app halves), for [`register_reports`].
+/// Notes each running VM's JS heap (window halves and app halves), for [`register_reports`].
 #[cfg(feature = "alloc-sites")]
 pub fn publish_vms(app: &crate::App) {
     let mut vms: Vec<(String, usize)> = app.plugins.list.iter().filter_map(|p| p.script().map(|s| (p.half.id.to_string(), s.memory()))).collect();
@@ -52,7 +52,7 @@ pub fn publish_vms(app: &crate::App) {
     }
 }
 
-/// A measuring build's heap dumps (procwatch `alloc-sites`) also list each plugin VM's Luau heap
+/// A measuring build's heap dumps (procwatch `alloc-sites`) also list each plugin VM's JS heap
 /// and SQLite's own heap, which the allocator sites can't name by plugin or see at all.
 #[cfg(all(feature = "alloc-sites", not(target_arch = "wasm32")))]
 pub fn register_reports() {
