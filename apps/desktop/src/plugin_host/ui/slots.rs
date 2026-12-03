@@ -456,6 +456,20 @@ pub fn sidebar_section_slots(app: &App, p: &Pal) -> Vec<El> {
     })
 }
 
+/// Plugins' `sidebar.footer` slot content at the bottom of the left navigation sidebar.
+pub fn sidebar_footer_slots(app: &App, p: &Pal) -> Vec<El> {
+    let found = find_slots(app, SlotName::SidebarFooter.as_str());
+    if found.is_empty() {
+        return Vec::new();
+    }
+    let (server, dir) = active_context(app);
+    let (srv, dir_ref) = (norm_opt_str(Some(server)), norm_opt_str(dir.as_deref()));
+    let ph = hash_of(&(srv, dir_ref));
+    render_ordered(app, p, found, |id| format!("slot:sidebar.footer:{id}"), ph, || {
+        map([("server", opt_str(srv)), ("directory", opt_str(dir_ref))])
+    })
+}
+
 /// Plugins' `sidebar.header` compact action slot content in the left navigation sidebar header.
 pub fn sidebar_header_slots(app: &App, p: &Pal) -> Vec<El> {
     let found = find_slots(app, SlotName::SidebarHeader.as_str());

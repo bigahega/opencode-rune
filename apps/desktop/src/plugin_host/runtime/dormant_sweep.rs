@@ -422,7 +422,7 @@ fn shown_in_window(app: &App, i: usize, id: &str, record: &Record) -> bool {
         && slots.iter().any(|e| {
             matches!(
                 slot_at(e),
-                Some("window.bottom" | "window.right" | "window.overlay" | "sidebar.section" | "sidebar.header")
+                Some("window.bottom" | "window.right" | "window.overlay" | "sidebar.section" | "sidebar.header" | "sidebar.footer")
             )
         })
     {
