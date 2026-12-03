@@ -228,7 +228,7 @@ fn take<S: Clone>(list: &[Contrib<S>], f: &str) -> Vec<(&'static str, S, Option<
 
 pub use super::slots::{
     draft_composer_after_slots, has_slot, home_main_slots, message_footer_slots, message_footer_version,
-    message_menu_slots, new_tab_slot, sidebar_header_slots, sidebar_section_slots, slot, slot_with,
+    message_menu_slots, new_tab_slot, sidebar_footer_slots, sidebar_header_slots, sidebar_section_slots, slot, slot_with,
     window_overlay_slots,
 };
 

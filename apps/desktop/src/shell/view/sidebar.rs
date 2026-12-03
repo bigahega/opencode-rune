@@ -31,6 +31,12 @@ pub const SIDEBAR_MAX: f32 = 640.0;
 /// The sidebar's start and end padding (`--sidebar-inset-start`, `--sidebar-inset-end`).
 pub(super) const INSET_START: f32 = 11.0;
 pub(super) const INSET_END: f32 = 3.0;
+/// The tallest plugins' `sidebar.footer` slots get before they scroll.
+const FOOTER_MAX_H: f32 = 320.0;
+/// The space between the session list and plugins' footer.
+const FOOTER_GAP: f32 = 8.0;
+/// The column holding the session list and plugins' footer, whose height splits between them.
+const FOOTER_ROOM_KEY: &str = "sidebar-list-and-footer";
 /// The sidebars' shared spring, "smooth" (`panel-motion.ts`).
 pub(super) const SIDEBAR_SPRING: Spring = Spring::new(0.3, 0.0);
 /// Under Reduce Motion a peek fades in place (`0.15s`).
@@ -227,11 +233,21 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
     )
 }
 
+/// What plugins' `sidebar.footer` adds to the regions enclosing it: its tooltip and its scrollbar
+/// gutter. Kept out of [`region_inputs`] because the session list's own region takes those, and the
+/// footer changing must not rebuild the list.
+pub(super) fn footer_inputs(s: &App) -> impl std::hash::Hash {
+    (
+        crate::plugin_host::ui::tooltip::slot_version_any(s, &["slot:sidebar.footer:"]),
+        opencode_ui::scroller::gutter("plugin-sidebar-footer") > 0.0,
+    )
+}
+
 /// Isolates the sidebar's contents in their own region so toggling `sidebar_open` or changing
 /// hover-peek state reuses the built session list, actions, and controls without rebuilding them.
 fn contents_region(s: &App, p: &Pal, top: f32, peek_shown: bool) -> El {
-    let inputs = (region_inputs(s, p), peek_shown);
-    rune::region_with("sidebar-contents", &inputs, || contents(s, p, top, peek_shown, &inputs))
+    let inputs = region_inputs(s, p);
+    rune::region_with("sidebar-contents", (&inputs, footer_inputs(s), peek_shown), || contents(s, p, top, peek_shown, (&inputs, peek_shown)))
 }
 
 /// What the sidebar holds, `w` wide from `top` down: the header line where the traffic lights
@@ -248,6 +264,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
     let header_in_row = has_native_header && !header_slots.is_empty();
     let header_standalone = !has_native_header && !header_slots.is_empty();
     let mut header_slots_iter = Some(header_slots);
+    let footer = crate::plugin_host::sidebar_footer_slots(s, p);
     col()
         .key("sidebar-contents")
         .w_full()
@@ -306,13 +323,25 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
         .children((s.nav_surface() != crate::tabs::actions::NavSurface::NewNavSessions).then(|| {
             if crate::tabs::groups::on(s) { tab_groups::controls(s, p) } else { el().key("tabs-gap").w_full().h(16.0) }
         }))
-        // The history header reads sidebar_w to decide which buttons fit. Its resize must
-        // not rebuild the session list, whose rows only need the new layout constraints.
-        .child(rune::region_with("sidebar-list", inputs, || {
-            // A region owns its root key. Keep each surface's key below it so switches
-            // crossfade and different scrollers never share a node or scroll offset.
-            col().key("sidebar-list").w_full().grow(1.0).shrink().min_h(0.0).child(list(s, p))
-        }))
+        // The list and plugins' footer share the room above the footer items: the footer takes at
+        // most half of it (FOOTER_MAX_H at most) and scrolls past that, so neither empties. The
+        // column stays with no footer too, so the list keeps its scroll as a footer comes and goes.
+        .child(col().key(FOOTER_ROOM_KEY).w_full().grow(1.0).shrink().min_h(0.0)
+            // The history header reads sidebar_w to decide which buttons fit. Its resize must
+            // not rebuild the session list, whose rows only need the new layout constraints.
+            .child(rune::region_with("sidebar-list", inputs, || {
+                // A region owns its root key. Keep each surface's key below it so switches
+                // crossfade and different scrollers never share a node or scroll offset.
+                col().key("sidebar-list").w_full().grow(1.0).shrink().min_h(0.0).child(list(s, p))
+            }))
+            .children((!footer.is_empty()).then(|| {
+                // Read from the last layout; the first frame has only the cap.
+                let room = rune::memo::layout_with(FOOTER_ROOM_KEY, |r| r[3].round()).unwrap_or(f32::INFINITY);
+                let cap = ((room - FOOTER_GAP) / 2.0).clamp(0.0, FOOTER_MAX_H);
+                let content = col().key("plugin-sidebar-footer-content").w_full().gap(8.0).children(footer);
+                session_view::scroller::scroller("plugin-sidebar-footer")
+                    .build::<App>(p, col().key("plugin-sidebar-footer").w_full().mt(FOOTER_GAP).shrink().min_h(0.0).max_h(cap), content)
+            })))
         .children(crate::plugin_host::sidebar_items(s, p))
 }
 

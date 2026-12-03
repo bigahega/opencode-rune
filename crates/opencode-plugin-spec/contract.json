@@ -1,6 +1,6 @@
 {
   "$comment": "The OpenCode plugin contract: the single source of truth for TypeScript plugin declarations (plugins/opencode.d.ts), plugin.toml schema, API docs and the host's Rust decoders. Edit this file, then run `cargo run -p opencode-plugin-spec -- --write`. Type strings use the canonical contract DSL; `integer` is a whole number (JS `number`), `buffer` maps to `Uint8Array`, and `*Async` methods return `Promise<T>`.",
-  "contract": "1.15",
+  "contract": "1.16",
   "versioning": {
     "format": "MAJOR.MINOR",
     "rules": [
@@ -143,6 +143,7 @@
       { "value": "session.message.footer", "since": "1.14", "doc": "Rendered beneath each assistant turn in the session timeline. Receives `{ sessionId, messageId, model?, provider?, inputTokens, outputTokens, reasoningTokens, cacheReadTokens, cacheWriteTokens, cost, steps, completed }`." },
       { "value": "session.message.menu", "since": "1.14", "doc": "Custom rows appended to a timeline message's action and context menu. Receives `{ sessionId, messageId, role, text }`." },
       { "value": "sidebar.section", "since": "1.14", "doc": "Rendered as a custom section in the left navigation sidebar. Receives `{ server?, directory? }`." },
+      { "value": "sidebar.footer", "since": "1.16", "doc": "Rendered at the bottom of the left navigation sidebar, below the session list, which gives up the room it takes: up to 320 points tall, scrolling past that. Follows the sidebar's width and hides with it. Receives `{ server?, directory? }`." },
       { "value": "sidebar.header", "since": "1.15", "doc": "Compact action area in the left navigation sidebar header. Receives `{ server?, directory? }`." },
       { "value": "window.overlay", "since": "1.14", "doc": "A full-window overlay layer drawn above window chrome (for splash screens, HUDs and visual effects). Receives `{ server?, directory?, sessionId? }`." }
     ] },

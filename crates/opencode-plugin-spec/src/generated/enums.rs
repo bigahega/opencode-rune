@@ -168,6 +168,8 @@ string_enum! {
         SessionMessageMenu = "session.message.menu",
         /// Rendered as a custom section in the left navigation sidebar. Receives `{ server?, directory? }`.
         SidebarSection = "sidebar.section",
+        /// Rendered at the bottom of the left navigation sidebar, below the session list, which gives up the room it takes: up to 320 points tall, scrolling past that. Follows the sidebar's width and hides with it. Receives `{ server?, directory? }`.
+        SidebarFooter = "sidebar.footer",
         /// Compact action area in the left navigation sidebar header. Receives `{ server?, directory? }`.
         SidebarHeader = "sidebar.header",
         /// A full-window overlay layer drawn above window chrome (for splash screens, HUDs and visual effects). Receives `{ server?, directory?, sessionId? }`.

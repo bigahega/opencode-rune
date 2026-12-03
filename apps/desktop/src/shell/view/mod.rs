@@ -436,6 +436,6 @@ pub(crate) fn project_or_dir(project: Option<&model::Project>, dir: &str) -> Str
 /// `Tracked` state it reads, but the palette, the chrome, the language (its direction) and the
 /// plugins' sidebar items and measured scrollbar gutters, which are shared with its inner regions.
 fn sidebar_region(s: &App, p: &Pal) -> El {
-    let inputs = sidebar::region_inputs(s, p);
+    let inputs = (sidebar::region_inputs(s, p), sidebar::footer_inputs(s));
     rune::region_with("sidebar", inputs, || sidebar(s, p))
 }
