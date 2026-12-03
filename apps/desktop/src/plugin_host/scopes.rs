@@ -123,7 +123,7 @@ pub(crate) fn bump_contribution(kind: ContributionKind, slot: Option<SlotName>) 
 fn slot_mask(at: SlotName) -> u8 {
     match at {
         SlotName::SessionPanelEnd | SlotName::SessionPanelNew | SlotName::SessionPanelNewList => MASK_PANELS,
-        SlotName::SidebarHeader | SlotName::SidebarSection => MASK_SIDEBAR,
+        SlotName::SidebarHeader | SlotName::SidebarSection | SlotName::SidebarFooter => MASK_SIDEBAR,
         SlotName::SessionMessageFooter => MASK_SESSION,
         SlotName::SessionHeader => MASK_HEADER,
         SlotName::HomeMain | SlotName::NewSessionComposerAfter => MASK_PAGE_SLOTS,
@@ -179,7 +179,7 @@ pub(crate) fn slot_scope_epoch(at: SlotName) -> u64 {
         SlotName::SessionPanelEnd | SlotName::SessionPanelNew | SlotName::SessionPanelNewList => {
             scope_epoch(SurfaceScope::Panels)
         }
-        SlotName::SidebarHeader | SlotName::SidebarSection => scope_epoch(SurfaceScope::Sidebar),
+        SlotName::SidebarHeader | SlotName::SidebarSection | SlotName::SidebarFooter => scope_epoch(SurfaceScope::Sidebar),
         SlotName::SessionMessageFooter => scope_epoch(SurfaceScope::Session),
         SlotName::SessionHeader => scope_epoch(SurfaceScope::Header),
         SlotName::HomeMain | SlotName::NewSessionComposerAfter => page_slots_epoch(),
